@@ -1,0 +1,17 @@
+# ---- Datos de OASIS-3: NUNCA se suben (acuerdo de uso de datos) ----
+data/raw/oasis/
+data/processed/oasis_*
+*.nii
+*.nii.gz
+*.mgz
+
+# ---- Entorno y temporales ----
+.venv/
+venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.streamlit/secrets.toml
+.DS_Store
+Thumbs.db
+~$*
