@@ -1,6 +1,8 @@
 import sys
 from pathlib import Path
 
+import json
+
 import numpy as np
 import pandas as pd
 import plotly.express as px
@@ -46,7 +48,7 @@ datos = df[df["grupo_cdr"].isin(grupos_sel)]
 
 st.info(f"**{etiqueta}.** {VARIABLES[var][1]}")
 
-tab1, tab2, tab3 = st.tabs(["Distribución por grupo", "Efecto de la edad", "Mapa de participantes"])
+tab1, tab2, tab3, tab4 = st.tabs(["Distribución por grupo", "Efecto de la edad", "Mapa de participantes", "Modelo de clasificación"])
 
 # ---------------------------------------------------------------------------
 # RF09 · Distribución por grupo
@@ -137,3 +139,78 @@ with tab3:
     if metodo == "t-SNE":
         st.caption("t-SNE conserva bien qué puntos están cerca entre sí, pero las distancias "
                    "entre grupos lejanos y los ejes no tienen una interpretación directa.")
+
+
+# ---------------------------------------------------------------------------
+# RF12 · RF13 · Modelo de clasificación (resultados agregados de src/modelo.py)
+# ---------------------------------------------------------------------------
+RESULTADOS = Path(__file__).resolve().parents[2] / "data" / "processed" / "modelo_resultados.json"
+COLOR_MODELO = {"Clasificador de referencia": "#999999",
+                "Regresión logística (L2)": "#0072B2", "SVM lineal": "#D55E00"}
+
+with tab4:
+    if not RESULTADOS.exists():
+        st.warning("Aún no hay resultados del modelo. Ejecuta `python src/modelo.py`.")
+        st.stop()
+    res = json.loads(RESULTADOS.read_text(encoding="utf-8"))
+
+    st.markdown(
+        f"¿Hasta qué punto los volúmenes cerebrales permiten distinguir a una persona "
+        f"**cognitivamente normal** (CDR 0, n = {res['n_controles']}) de una con **algún grado de "
+        f"demencia** (CDR ≥ 0,5, n = {res['n_demencia']})? Se han entrenado dos modelos sencillos e "
+        f"interpretables usando los volúmenes normalizados, la edad y el sexo. Las escalas MMSE y CDR "
+        f"no se usan como entrada porque son precisamente las que definen los grupos."
+    )
+
+    filas = []
+    for nombre, r in res["modelos"].items():
+        mm, sd = r["metricas_media"], r["metricas_dt"]
+        filas.append({"Modelo": nombre,
+                      "Exactitud balanceada": f"{mm['exactitud_balanceada']:.2f} ± {sd['exactitud_balanceada']:.2f}",
+                      "AUC-ROC": f"{mm['auc']:.2f} ± {sd['auc']:.2f}",
+                      "Sensibilidad": f"{mm['sensibilidad']:.2f}",
+                      "Especificidad": f"{mm['especificidad']:.2f}"})
+    st.dataframe(pd.DataFrame(filas).set_index("Modelo"), width="stretch")
+    st.caption("Media ± desviación típica en validación cruzada estratificada de 5 particiones "
+               "(una sesión por participante).")
+
+    c1, c2 = st.columns(2)
+    with c1:
+        fig = go.Figure()
+        for nombre, r in res["modelos"].items():
+            fig.add_trace(go.Scatter(x=r["roc"]["fpr"], y=r["roc"]["tpr"], mode="lines", name=nombre,
+                                     line=dict(color=COLOR_MODELO.get(nombre), width=3,
+                                               dash="dot" if "referencia" in nombre else "solid")))
+        fig.update_layout(title="Curva ROC media", height=420,
+                          xaxis_title="Falsos positivos (1 − especificidad)",
+                          yaxis_title="Verdaderos positivos (sensibilidad)",
+                          legend=dict(orientation="h", y=-0.25))
+        st.plotly_chart(fig, width="stretch")
+    with c2:
+        modelo_cm = st.selectbox("Matriz de confusión del modelo",
+                                 [m for m in res["modelos"] if "referencia" not in m])
+        cm = np.array(res["modelos"][modelo_cm]["matriz_confusion"])
+        fig = px.imshow(cm, text_auto=True, color_continuous_scale="Blues",
+                        x=["Predicho: normal", "Predicho: demencia"],
+                        y=["Real: normal", "Real: demencia"])
+        fig.update_layout(height=380, coloraxis_showscale=False)
+        st.plotly_chart(fig, width="stretch")
+
+    coef = pd.Series(res["coeficientes_regresion_logistica"]).sort_values(key=np.abs)
+    fig = go.Figure(go.Bar(x=coef.values, y=coef.index, orientation="h",
+                           marker_color=["#CC79A7" if v > 0 else "#0072B2" for v in coef.values]))
+    fig.update_layout(title="Peso de cada variable en la regresión logística", height=420,
+                      xaxis_title="Coeficiente (variables estandarizadas)")
+    st.plotly_chart(fig, width="stretch")
+
+    st.markdown(
+        "**Cómo leer estos resultados:**\n"
+        "- **Exactitud balanceada:** porcentaje medio de aciertos en cada grupo. Un 0,50 equivale a "
+        "acertar por azar; un 1,00, a no fallar nunca.\n"
+        "- **AUC-ROC:** capacidad del modelo para ordenar a las personas según su probabilidad de "
+        "demencia. Cuanto más se acerca la curva a la esquina superior izquierda, mejor.\n"
+        "- **Peso de cada variable:** las barras **rosas** indican que un valor mayor se asocia a más "
+        "probabilidad de demencia; las **azules**, a menos. Cuanto más larga la barra, más influye.\n\n"
+        "Estos resultados describen el comportamiento del modelo en el conjunto de participantes; "
+        "**no sirven para diagnosticar a una persona concreta.**"
+    )
