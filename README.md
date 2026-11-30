@@ -1,6 +1,7 @@
 # Dashboard interactivo para la exploración de neuroimagen y análisis epidemiológico del Alzheimer
 
 Trabajo Fin de Máster — Máster Universitario en Análisis y Visualización de Datos Masivos (UNIR).
+
 Autor: Jacinto Javier Pérez Oller.
 
 Herramienta web de analítica visual, desarrollada en Python y Streamlit, que integra datos de
