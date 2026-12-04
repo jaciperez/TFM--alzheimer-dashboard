@@ -1,0 +1,18 @@
+{
+  "tasa_mortalidad": {
+    "slug": "death-rate-from-alzheimers-other-dementias-ghe",
+    "titulo": "Death rate from Alzheimer's",
+    "subtitulo": "Annual number of deaths from Alzheimer's disease and other forms of dementia per 100,000 people.",
+    "unidad": "deaths per 100,000 people",
+    "fuente": "World Health Organization (2024) – with major processing by Our World in Data",
+    "periodo": "2000-2021"
+  },
+  "muertes": {
+    "slug": "deaths-from-alzheimers-other-dementias",
+    "titulo": "Deaths from Alzheimer's",
+    "subtitulo": "Annual number of deaths from Alzheimer's disease and other forms of dementia.",
+    "unidad": "deaths",
+    "fuente": "World Health Organization (2024) – with major processing by Our World in Data",
+    "periodo": "2000-2021"
+  }
+}
